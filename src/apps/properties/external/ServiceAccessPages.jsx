@@ -1,17 +1,16 @@
 import WorkflowForm from "@/components/forms/WorkflowForm";
 import "../components/properties-ui.css";
 import { useEffect, useState } from "react";
-import { HiArrowRight, HiBuildingOffice2, HiCheckCircle, HiDevicePhoneMobile, HiEnvelope, HiKey, HiShieldCheck, HiUser } from "react-icons/hi2";
+import { HiArrowRight, HiBuildingOffice2, HiCheckCircle, HiDevicePhoneMobile, HiShieldCheck, HiUser } from "react-icons/hi2";
 import { useNavigate } from "react-router-dom";
 import propertiesPortalService from "@/services/propertiesPortalService";
 import propertiesService from "@/services/propertiesService";
 import FieldError from "@/components/shared/FieldError";
 import InlineError from "@/components/shared/InlineError";
 import { parseApiError, validationMessage } from "@/errors/parseApiError";
-import PropertiesLogo from "../components/PropertiesLogo";
+import PortalAuthScreen, { PortalAuthFooter } from "./PortalAuthScreen";
 import PrivacyConsent, { emptyConsent, isConsentValid, buildConsentBooleans } from "@/components/legal/PrivacyConsent";
 import "./service-access.css";
-import "./portal-login.css";
 
 const emptyApplication={name:"",representativeName:"",email:"",phone:"",specialtyIds:[],coverage:"",experience:""};
 
@@ -22,10 +21,33 @@ export function ServiceLogin(){
   const [credentials,setCredentials]=useState({email:"",password:""});
   const [error,setError]=useState("");
   const [submitting,setSubmitting]=useState(false);
+  const [showPass,setShowPass]=useState(false);
   const submit=async(event)=>{event.preventDefault();setError("");setSubmitting(true);try{await propertiesPortalService.login(credentials);navigate("/portal-comunidad");}catch(requestError){setError(requestError.response?.data?.error?.message||"No pudimos iniciar sesión. Revisa tus credenciales.");}finally{setSubmitting(false)}};
-  // Mismo lenguaje visual de Comunidades (logo de Properties, foto de condominio y tarjeta
-  // flotante) sólo en este login; invitación y recuperación siguen con su estilo.
-  return <main className="service-auth-page portal-login"><section className="service-auth-story"><PropertiesLogo/><div><span>Portal de comunidad</span><h1>Tu comunidad.<br/>Tu información.</h1><p>Consulta unidades, estado de cuenta, comunicados, votaciones y paquetes con el acceso que te asignó la administración.</p></div><footer><HiShieldCheck/> Acceso limitado por organización, persona y permisos.</footer></section><section className="service-auth-card"><div className="service-auth-box"><header><span>Propietarios y residentes</span><h2>Inicia sesión</h2><p>Usa el correo y la contraseña que activaste desde tu invitación.</p></header><WorkflowForm onSubmit={submit}><label><span>Correo</span><div><HiEnvelope/><input type="email" required value={credentials.email} onChange={event=>setCredentials({...credentials,email:event.target.value})} placeholder="correo@ejemplo.mx"/></div></label><label><span>Contraseña</span><div><HiKey/><input required type="password" value={credentials.password} onChange={event=>setCredentials({...credentials,password:event.target.value})} placeholder="••••••••"/></div></label>{error?<p role="alert">{error}</p>:null}<button type="submit" disabled={submitting}>{submitting?"Ingresando…":"Entrar al portal"}<HiArrowRight/></button></WorkflowForm><footer><button type="button" onClick={()=>navigate("/portal/recuperar")}>Olvidé mi contraseña</button><br/>¿Recibiste una invitación nueva? <button onClick={()=>navigate("/portal/invitacion")}>Activar acceso</button></footer></div></section></main>;
+  return <PortalAuthScreen>
+    <WorkflowForm busy={submitting} onSubmit={submit} className="lf-wrap">
+      <div className="lf-title">Portal de residentes</div>
+      <div className="lf-sub">Usa el correo y la contraseña que activaste desde tu invitación.</div>
+      {error ? <p role="alert" className="lf-error">{error}</p> : null}
+      <div className="lf-field">
+        <label className="lf-label" htmlFor="portal-login-email">Correo</label>
+        <input id="portal-login-email" className="lf-input" type="email" required autoComplete="username" value={credentials.email} onChange={event=>setCredentials({...credentials,email:event.target.value})} placeholder="correo@ejemplo.mx"/>
+      </div>
+      <div className="lf-field">
+        <label className="lf-label" htmlFor="portal-login-password">Contraseña</label>
+        <div className="lf-input-wrap">
+          <input id="portal-login-password" className="lf-input has-toggle" required type={showPass?"text":"password"} autoComplete="current-password" value={credentials.password} onChange={event=>setCredentials({...credentials,password:event.target.value})} placeholder="••••••••"/>
+          <button className="lf-eye" type="button" onClick={()=>setShowPass(value=>!value)} aria-label={showPass?"Ocultar contraseña":"Mostrar contraseña"} aria-pressed={showPass}>{showPass?"Ocultar":"Ver"}</button>
+        </div>
+      </div>
+      <div className="lf-row">
+        <span/>
+        <button type="button" className="lf-forgot" style={{background:"none",border:"none",cursor:"pointer",padding:0,font:"inherit"}} onClick={()=>navigate("/portal/recuperar")}>¿Olvidaste tu contraseña?</button>
+      </div>
+      <button type="submit" className={`lf-btn${submitting?" loading":""}`} disabled={submitting}>{submitting?<span className="btn-spinner"/>:null}{submitting?"Ingresando…":"Entrar al portal"}</button>
+      <div className="lf-field-hint" style={{textAlign:"center",marginTop:16}}>¿Recibiste una invitación nueva? <button type="button" className="lf-link-btn" onClick={()=>navigate("/portal/invitacion")}>Activa tu acceso</button></div>
+      <PortalAuthFooter/>
+    </WorkflowForm>
+  </PortalAuthScreen>;
 }
 
 export function ServiceInvitation(){
@@ -36,7 +58,32 @@ export function ServiceInvitation(){
   const [done,setDone]=useState(false);
   const [activating,setActivating]=useState(false);
   const submit=async(event)=>{event.preventDefault();if(form.password!==form.confirmation){setError("Las contraseñas no coinciden.");return;}setError("");setActivating(true);try{await propertiesPortalService.acceptInvite({token:form.token,new_password:form.password});setForm(current=>({...current,password:"",confirmation:""}));setDone(true);}catch(requestError){setError(validationMessage(requestError)||requestError.response?.data?.error?.message||"La invitación no es válida o ya expiró.");}finally{setActivating(false)}};
-  return <main className="service-auth-page portal-login"><section className="service-auth-story"><PropertiesLogo/><div><span>Invitación protegida</span><h1>Activa tu acceso.</h1><p>La administración define exactamente qué inmuebles y funciones puedes consultar.</p></div><footer><HiShieldCheck/> Tu cuenta del portal no da acceso a la administración.</footer></section><section className="service-auth-card"><div className="service-auth-box">{done?<section className="invitation-success" role="status"><HiCheckCircle/><h2>Acceso activado</h2><p>Ya puedes iniciar sesión en el portal de tu comunidad.</p><button className="invitation-next" onClick={()=>navigate("/portal/acceso")}>Iniciar sesión <HiArrowRight/></button></section>:<><header><span>Invitación de la administración</span><h2>Define tu contraseña</h2><p>Confirma el código de tu invitación y elige tu contraseña.</p></header><WorkflowForm onSubmit={submit}><label><span>Token de invitación</span><input required value={form.token} onChange={event=>setForm({...form,token:event.target.value})}/></label><label><span>Contraseña</span><input required type="password" autoComplete="new-password" value={form.password} onChange={event=>setForm({...form,password:event.target.value})}/></label><label><span>Confirmar contraseña</span><input required type="password" autoComplete="new-password" value={form.confirmation} onChange={event=>setForm({...form,confirmation:event.target.value})}/></label>{error?<p role="alert">{error}</p>:null}<button type="submit" disabled={activating}>{activating?"Activando…":"Activar acceso"} <HiArrowRight/></button></WorkflowForm><footer>¿Ya activaste tu cuenta? <button type="button" onClick={()=>navigate("/portal/acceso")}>Inicia sesión</button></footer></>}</div></section></main>;
+  return <PortalAuthScreen>
+    {done?<div className="lf-wrap" role="status" style={{textAlign:"center"}}>
+      <h2 className="lf-title">Acceso activado</h2>
+      <div className="lf-sub">Ya puedes iniciar sesión en el portal de tu comunidad.</div>
+      <button type="button" className="lf-btn" onClick={()=>navigate("/portal/acceso")}>Iniciar sesión</button>
+    </div>:<WorkflowForm busy={activating} onSubmit={submit} className="lf-wrap">
+      <div className="lf-title">Activa tu acceso</div>
+      <div className="lf-sub">Confirma el código de tu invitación y elige tu contraseña. La administración define qué inmuebles y funciones puedes consultar.</div>
+      {error?<p role="alert" className="lf-error">{error}</p>:null}
+      <div className="lf-field">
+        <label className="lf-label" htmlFor="portal-invite-token">Token de invitación</label>
+        <input id="portal-invite-token" className="lf-input" required value={form.token} onChange={event=>setForm({...form,token:event.target.value})}/>
+      </div>
+      <div className="lf-field">
+        <label className="lf-label" htmlFor="portal-invite-password">Contraseña</label>
+        <input id="portal-invite-password" className="lf-input" required type="password" autoComplete="new-password" value={form.password} onChange={event=>setForm({...form,password:event.target.value})}/>
+      </div>
+      <div className="lf-field">
+        <label className="lf-label" htmlFor="portal-invite-confirmation">Confirmar contraseña</label>
+        <input id="portal-invite-confirmation" className="lf-input" required type="password" autoComplete="new-password" value={form.confirmation} onChange={event=>setForm({...form,confirmation:event.target.value})}/>
+      </div>
+      <button type="submit" className={`lf-btn${activating?" loading":""}`} disabled={activating}>{activating?<span className="btn-spinner"/>:null}{activating?"Activando…":"Activar acceso"}</button>
+      <div className="lf-field-hint" style={{textAlign:"center",marginTop:16}}>¿Ya activaste tu cuenta? <button type="button" className="lf-link-btn" onClick={()=>navigate("/portal/acceso")}>Inicia sesión</button></div>
+      <PortalAuthFooter/>
+    </WorkflowForm>}
+  </PortalAuthScreen>;
 }
 
 export function ServiceRegistration(){

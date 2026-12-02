@@ -171,16 +171,12 @@ describe("Enlace desde el sitio público", () => {
 });
 
 describe("LoginScreen · entrada por Properties", () => {
-  it("shows the Properties brand and slogan only when the visit comes through /properties", () => {
+  it("muestra el mismo login de OwnTerra aunque la visita llegue por /properties", () => {
     window.history.pushState({}, "", "/properties/comunidades");
-    const { unmount } = render(<LoginScreen />);
-    expect(screen.getByText(/Cada unidad\./)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "OwnTerra Properties" })).toBeInTheDocument();
-    expect(screen.getByText("Inicia sesión")).toBeInTheDocument();
-    unmount();
-    window.history.pushState({}, "", "/");
     render(<LoginScreen />);
-    expect(screen.queryByText(/Cada unidad\./)).not.toBeInTheDocument();
     expect(screen.getByText("Bienvenido")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "OwnTerra" })).toBeInTheDocument();
+    expect(screen.queryByText(/Cada unidad\./)).not.toBeInTheDocument();
+    window.history.pushState({}, "", "/");
   });
 });
