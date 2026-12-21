@@ -36,7 +36,9 @@ describe("PropertiesQuickNav", () => {
   it("expands Operaciones on click and lets the user reach every module", () => {
     const goTo = renderNav();
     fireEvent.click(screen.getByRole("button", { name: /Operaciones/ }));
-    expect(screen.getByRole("button", { name: /Gastos de servicios/ })).toBeInTheDocument();
+    // Gastos de servicios queda fuera del MVP hasta tener backend (mvpScope.utilities).
+    expect(screen.queryByRole("button", { name: /Gastos de servicios/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Comunicados/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cuotas y adeudos: 2 cargos vencidos" }));
     expect(goTo).toHaveBeenCalledWith("/properties/comunidades/operacion?module=charges");
   });
@@ -67,7 +69,6 @@ describe("PropertiesQuickNav", () => {
       ["/properties/comunidades", "Comunidades"],
       ["/properties/comunidades?tab=units", "Comunidades"],
       ["/properties/comunidades/operacion?module=charges", "Cuotas y adeudos"],
-      ["/properties/comunidades/operacion?module=utilities", "Gastos de servicios"],
       ["/properties/responsables", "Servicios"],
       ["/properties/tickets", "Servicios"],
       ["/properties/comunidades/operacion?module=communications", "Comunicados"],

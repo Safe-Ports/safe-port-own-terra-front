@@ -3,6 +3,7 @@ import { HiArrowLeft, HiBanknotes, HiBolt, HiBuildingStorefront, HiChartBar, HiC
 import { useLocation } from "react-router-dom";
 import { useAppContext } from "@/context/AppContext";
 import { usePropertiesData } from "../data/PropertiesDataContext";
+import { isPathInScope } from "../mvpScope";
 
 const OPERATIONS = "/properties/comunidades/operacion";
 
@@ -34,7 +35,7 @@ function PropertiesQuickNav({ goTo }) {
     { key: "amenities", label: "Amenidades", icon: HiBuildingStorefront, to: `${OPERATIONS}?module=amenities` },
     { key: "committee", label: "Comité y votaciones", icon: HiScale, to: `${OPERATIONS}?module=committee`, count: counts.committee, hint: ["votación abierta", "votaciones abiertas"] },
     { key: "reports", label: "Reportes", icon: HiChartBar, to: `${OPERATIONS}?module=reports` },
-  ];
+  ].filter((entry) => isPathInScope(entry.to));
   const operationsPending = counts.charges + counts.committee;
   const operationsExpanded = operationsOpen || module !== null;
 

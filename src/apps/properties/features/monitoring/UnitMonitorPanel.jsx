@@ -129,7 +129,8 @@ function UnitMonitorPanel({ community, unitId, onSelectUnit, onAddUnit, onEditUn
 
             <UnitOperationsCard unit={selected} community={community} canWrite={canWrite} people={links.map((link) => peopleById[link.personId]).filter(Boolean)}/>
 
-            <section className="unit-page-card unit-service-card" aria-label={`Estado de servicios de ${selected.identifier}`}>
+            {/* Sin backend de gastos de servicios, la tarjeta sólo mostraría "Sin registro". */}
+            {PROPERTIES_MVP_SCOPE.utilities ? <section className="unit-page-card unit-service-card" aria-label={`Estado de servicios de ${selected.identifier}`}>
               <h3>Estado de servicios</h3>
               <ul className="unit-service-list">
                 {UTILITY_TYPES.map((type) => {
@@ -145,7 +146,7 @@ function UnitMonitorPanel({ community, unitId, onSelectUnit, onAddUnit, onEditUn
                 })}
               </ul>
               <Link to={`/properties/comunidades/operacion?module=utilities&community=${community?.id || ""}`} className="unit-service-link">Ver todos los servicios de la comunidad <HiArrowRight/></Link>
-            </section>
+            </section> : null}
 
             <section className="unit-page-card unit-fact-card" aria-label={`Datos de ${selected.identifier}`}>
               <h3>Datos de la unidad</h3>

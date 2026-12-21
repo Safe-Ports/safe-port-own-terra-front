@@ -22,7 +22,8 @@ import "./condo-operations.css";
 
 // Las seis pestañas viven ahora en el menú lateral (Operaciones); esta lista
 // solo valida el `?module=` de la URL para no caer en una pestaña inexistente.
-const moduleKeys=["charges","utilities","communications","amenities","committee","reports"];
+// "utilities" sólo entra si su bandera de alcance está prendida (ver mvpScope).
+const moduleKeys=["charges",...(PROPERTIES_MVP_SCOPE.utilities?["utilities"]:[]),"communications","amenities","committee","reports"];
 const money=value=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN",maximumFractionDigits:0}).format(value||0);
 
 function CondoOperationsSuite(){
@@ -55,7 +56,9 @@ function CondoOperationsSuite(){
   useEffect(()=>{if(!communityId&&data.communities[0])setCommunityId(data.communities[0].id)},[communityId,data.communities]);
   // El menú lateral cambia de módulo sólo con la URL (`?module=`), sin volver a
   // montar la pantalla: hay que seguirla para no quedarse en el módulo anterior.
-  useEffect(()=>{if(moduleKeys.includes(requested))setActive(requested)},[requested]);
+  // Un `?module=` fuera de alcance (p. ej. un enlace viejo a utilities) se corrige en la URL
+  // para que el menú lateral marque la pestaña que de verdad se está viendo.
+  useEffect(()=>{if(moduleKeys.includes(requested))setActive(requested);else if(requested)setParams(current=>{const next=new URLSearchParams(current);next.set("module","charges");return next},{replace:true})},[requested,setParams]);
   useEffect(()=>{const requestedCommunity=params.get("community");if(requestedCommunity)setCommunityId(requestedCommunity)},[params]);
   const units=data.units.filter(item=>item.propertyId===community?.propertyId&&item.status!=="archived");
   const charges=data.condoCharges.filter(item=>item.communityId===communityId);const announcements=data.announcements.filter(item=>item.communityId===communityId);const amenities=data.amenities.filter(item=>item.communityId===communityId);const reservations=data.reservations.filter(item=>item.communityId===communityId);const votes=data.votes.filter(item=>item.communityId===communityId);
@@ -99,7 +102,7 @@ function CondoOperationsSuite(){
   }),[charges,reports,units]);
 
   const serviceList=useMemo(()=>data.utilityServices.filter(item=>item.communityId===communityId),[data.utilityServices,communityId]);
-  const servicioRows=useMemo(()=>serviceList.map(service=>{
+  const servicioRows=useMemo(()=>!PROPERTIES_MVP_SCOPE.utilities?[]:serviceList.map(service=>{
     const normalized=service.status==="verified"?"paid":service.status==="reported_paid"?"reported":service.status==="overdue"?"overdue":"pending";
     return {
       domain:"servicio",domainLabel:"Servicio",icon:HiBolt,id:service.id,concept:`${UTILITY_TYPE_LABEL[service.type]||"Servicio"} · ${service.name}`,
@@ -170,14 +173,14 @@ function CondoOperationsSuite(){
   return <EcoLayout active="properties" title="Operación diaria" subtitle={`${community?.name||"Comunidad"} · Segundo nivel`}><main className="condo-suite">
     <header className="condo-suite-heading"><div><h1>Operación diaria</h1></div><label><small>Comunidad activa</small><select value={communityId} onChange={event=>setCommunityId(event.target.value)}>{data.communities.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label></header>
     <div className="condo-suite-content">
-    {active==="utilities"&&<UtilityMonitoringPanel community={community} units={units}/>}
+    {PROPERTIES_MVP_SCOPE.utilities&&active==="utilities"&&<UtilityMonitoringPanel community={community} units={units}/>}
     {/* Primero lo que espera una decisión (comprobantes), luego las reglas y los planes. */}
     {active==="charges"&&<section className="condo-ledger">
       {!overdueHere&&overdueElsewhere.length?<p className="condo-overdue-elsewhere"><strong>{overdueElsewhere.reduce((sum,item)=>sum+item.count,0)} cargos vencidos</strong> están en otras comunidades:{overdueElsewhere.map(item=><button type="button" key={item.id} onClick={()=>setCommunityId(item.id)}>{item.name} ({item.count})</button>)}</p>:null}
       <div className="ledger-layout">
         <div className="ledger-main">
           <nav className="ledger-tabs" aria-label="Tipo de cobro">
-            {[["all","Todos",HiSquares2X2],["cuota","Cuotas",HiBanknotes],["servicio","Servicios",HiBolt],...(PROPERTIES_MVP_SCOPE.rentals?[["renta","Rentas",HiHomeModern]]:[])].map(([value,label,Icon])=>
+            {[["all","Todos",HiSquares2X2],["cuota","Cuotas",HiBanknotes],...(PROPERTIES_MVP_SCOPE.utilities?[["servicio","Servicios",HiBolt]]:[]),...(PROPERTIES_MVP_SCOPE.rentals?[["renta","Rentas",HiHomeModern]]:[])].map(([value,label,Icon])=>
               <button type="button" key={value} className={domainFilter===value?"active":""} onClick={()=>{setDomainFilter(value);setChargeFilter("all")}}>
                 <Icon aria-hidden="true"/> {label}{domainCounts[value]?<i>{domainCounts[value]}</i>:null}
               </button>)}
@@ -193,7 +196,7 @@ function CondoOperationsSuite(){
             {PROPERTIES_MVP_SCOPE.rentals?<button type="button" className="condo-contract-link" onClick={()=>navigate("/properties/modulos/contratos")}><HiDocumentText/> Contratos y documentos</button>:null}
             <button type="button" className="ledger-new" onClick={()=>setNewChargeOpen(true)}><HiPlus/> Nuevo cargo</button>
           </div>
-          {hasPreviewRows?<p className="ledger-preview-note">Las filas de Servicios {PROPERTIES_MVP_SCOPE.rentals?"y Rentas":""} son vista previa: no tienen backend todavía y no se guardan al recargar.</p>:null}
+          {hasPreviewRows?<p className="ledger-preview-note">Las filas de {[servicioRows.length?"Servicios":null,rentaRows.length?"Rentas":null].filter(Boolean).join(" y ")} son vista previa: no tienen backend todavía y no se guardan al recargar.</p>:null}
           <div className="ledger-table-wrap">
             <table className="ledger-table">
               <thead><tr><th>Concepto</th><th>Unidad</th><th>Estado</th><th>Importe</th><th>Vence</th><th></th></tr></thead>

@@ -1,8 +1,10 @@
 const PERIOD_DAYS={day:1,week:7,month:31,year:366};
-const anchor=new Date("2026-08-26T23:59:59");
 
-const inPeriod=(value,period)=>{
+// El periodo termina hoy al final del día (antes estaba fijo en una fecha demo).
+const endOfDay=now=>{const end=new Date(now);end.setHours(23,59,59,999);return end};
+const inPeriod=(value,period,now)=>{
   if(!value)return false;
+  const anchor=endOfDay(now);
   const date=new Date(value.length===10?`${value}T12:00:00`:value);
   const start=new Date(anchor);start.setDate(start.getDate()-PERIOD_DAYS[period]+1);start.setHours(0,0,0,0);
   return date>=start&&date<=anchor;
@@ -10,18 +12,18 @@ const inPeriod=(value,period)=>{
 
 export const REPORT_PERIOD_LABEL={day:"Hoy",week:"Últimos 7 días",month:"Este mes",year:"Este año"};
 
-export function buildCommunityReport({community,units=[],charges=[],announcements=[],reservations=[],votes=[],services=[],bills=[],tickets=[],people=[],relations=[]},period="month"){
+export function buildCommunityReport({community,units=[],charges=[],announcements=[],reservations=[],votes=[],services=[],bills=[],tickets=[],people=[],relations=[]},period="month",now=new Date()){
   const propertyUnits=units.filter(item=>item.status!=="archived");
   const occupied=propertyUnits.filter(item=>item.status==="rented").length;
-  const billed=charges.filter(item=>inPeriod(item.createdAt,period)).reduce((sum,item)=>sum+item.amount,0);
-  const collected=charges.filter(item=>item.status==="paid"&&inPeriod(item.paidAt||item.createdAt,period)).reduce((sum,item)=>sum+item.amount,0);
+  const billed=charges.filter(item=>inPeriod(item.createdAt,period,now)).reduce((sum,item)=>sum+item.amount,0);
+  const collected=charges.filter(item=>item.status==="paid"&&inPeriod(item.paidAt||item.createdAt,period,now)).reduce((sum,item)=>sum+item.amount,0);
   const overdue=charges.filter(item=>item.status==="overdue").reduce((sum,item)=>sum+item.amount,0);
-  const periodAnnouncements=announcements.filter(item=>inPeriod(item.publishedAt,period));
-  const periodReservations=reservations.filter(item=>inPeriod(item.date,period));
-  const periodBills=bills.filter(item=>inPeriod(item.periodEnd||item.dueDate,period));
-  const periodTickets=tickets.filter(item=>inPeriod(item.updatedAt||item.createdAt,period));
+  const periodAnnouncements=announcements.filter(item=>inPeriod(item.publishedAt,period,now));
+  const periodReservations=reservations.filter(item=>inPeriod(item.date,period,now));
+  const periodBills=bills.filter(item=>inPeriod(item.periodEnd||item.dueDate,period,now));
+  const periodTickets=tickets.filter(item=>inPeriod(item.updatedAt||item.createdAt,period,now));
   const activeTickets=tickets.filter(item=>item.status!=="resolved");
-  const resolvedTickets=tickets.filter(item=>item.status==="resolved"&&inPeriod(item.updatedAt,period));
+  const resolvedTickets=tickets.filter(item=>item.status==="resolved"&&inPeriod(item.updatedAt,period,now));
   const serviceAmount=services.reduce((sum,item)=>sum+Number(item.amount||0),0);
   const evidencePending=services.filter(item=>item.status==="pending_evidence").length;
   const overdueServices=services.filter(item=>item.status==="overdue").length;
