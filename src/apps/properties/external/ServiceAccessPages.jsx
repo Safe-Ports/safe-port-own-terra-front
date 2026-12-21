@@ -2,7 +2,7 @@ import WorkflowForm from "@/components/forms/WorkflowForm";
 import "../components/properties-ui.css";
 import { useEffect, useState } from "react";
 import { HiArrowRight, HiBuildingOffice2, HiCheckCircle, HiDevicePhoneMobile, HiEnvelope, HiKey, HiShieldCheck, HiUser } from "react-icons/hi2";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import propertiesPortalService from "@/services/propertiesPortalService";
 import propertiesService from "@/services/propertiesService";
 import FieldError from "@/components/shared/FieldError";
@@ -19,13 +19,15 @@ function ServiceBrand(){return <div className="service-auth-brand"><span><HiShie
 
 export function ServiceLogin(){
   const navigate=useNavigate();
+  // El portal manda aquí con un aviso cuando corta la sesión (acceso desactivado, sesión vencida).
+  const notice=useLocation().state?.notice||"";
   const [credentials,setCredentials]=useState({email:"",password:""});
   const [error,setError]=useState("");
   const [submitting,setSubmitting]=useState(false);
   const submit=async(event)=>{event.preventDefault();setError("");setSubmitting(true);try{await propertiesPortalService.login(credentials);navigate("/portal-comunidad");}catch(requestError){setError(requestError.response?.data?.error?.message||"No pudimos iniciar sesión. Revisa tus credenciales.");}finally{setSubmitting(false)}};
   // Mismo lenguaje visual de Comunidades (logo de Properties, foto de condominio y tarjeta
   // flotante) sólo en este login; invitación y recuperación siguen con su estilo.
-  return <main className="service-auth-page portal-login"><section className="service-auth-story"><PropertiesLogo/><div><span>Portal de comunidad</span><h1>Tu comunidad.<br/>Tu información.</h1><p>Consulta unidades, estado de cuenta, comunicados, votaciones y paquetes con el acceso que te asignó la administración.</p></div><footer><HiShieldCheck/> Acceso limitado por organización, persona y permisos.</footer></section><section className="service-auth-card"><div className="service-auth-box"><header><span>Propietarios y residentes</span><h2>Inicia sesión</h2><p>Usa el correo y la contraseña que activaste desde tu invitación.</p></header><WorkflowForm onSubmit={submit}><label><span>Correo</span><div><HiEnvelope/><input type="email" required value={credentials.email} onChange={event=>setCredentials({...credentials,email:event.target.value})} placeholder="correo@ejemplo.mx"/></div></label><label><span>Contraseña</span><div><HiKey/><input required type="password" value={credentials.password} onChange={event=>setCredentials({...credentials,password:event.target.value})} placeholder="••••••••"/></div></label>{error?<p role="alert">{error}</p>:null}<button type="submit" disabled={submitting}>{submitting?"Ingresando…":"Entrar al portal"}<HiArrowRight/></button></WorkflowForm><footer><button type="button" onClick={()=>navigate("/portal/recuperar")}>Olvidé mi contraseña</button><br/>¿Recibiste una invitación nueva? <button onClick={()=>navigate("/portal/invitacion")}>Activar acceso</button></footer></div></section></main>;
+  return <main className="service-auth-page portal-login"><section className="service-auth-story"><PropertiesLogo/><div><span>Portal de comunidad</span><h1>Tu comunidad.<br/>Tu información.</h1><p>Consulta unidades, estado de cuenta, comunicados, votaciones y paquetes con el acceso que te asignó la administración.</p></div><footer><HiShieldCheck/> Acceso limitado por organización, persona y permisos.</footer></section><section className="service-auth-card"><div className="service-auth-box"><header><span>Propietarios y residentes</span><h2>Inicia sesión</h2><p>Usa el correo y la contraseña que activaste desde tu invitación.</p></header><WorkflowForm onSubmit={submit}><label><span>Correo</span><div><HiEnvelope/><input type="email" required value={credentials.email} onChange={event=>setCredentials({...credentials,email:event.target.value})} placeholder="correo@ejemplo.mx"/></div></label><label><span>Contraseña</span><div><HiKey/><input required type="password" value={credentials.password} onChange={event=>setCredentials({...credentials,password:event.target.value})} placeholder="••••••••"/></div></label>{notice&&!error?<p className="portal-login-notice" role="status">{notice}</p>:null}{error?<p role="alert">{error}</p>:null}<button type="submit" disabled={submitting}>{submitting?"Ingresando…":"Entrar al portal"}<HiArrowRight/></button></WorkflowForm><footer><button type="button" onClick={()=>navigate("/portal/recuperar")}>Olvidé mi contraseña</button><br/>¿Recibiste una invitación nueva? <button onClick={()=>navigate("/portal/invitacion")}>Activar acceso</button></footer></div></section></main>;
 }
 
 export function ServiceInvitation(){

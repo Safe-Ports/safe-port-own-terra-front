@@ -7,3 +7,7 @@
 .community-vote-note.warn{color:#A2564A}
 .community-vote footer button:disabled{cursor:not-allowed;opacity:.55}
 .community-empty{margin:0;padding:18px 0;color:#788089;font-size:12px}
+
+/* Una sección del portal no cargó (avisos, votaciones o paquetes): el resto sigue usable. */
+.community-partial-error{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:10px 14px;border:1px solid #ecd9b8;border-radius:12px;background:#fff7e8;color:#7a5318;font-size:13px}
+.community-partial-error button{padding:6px 10px;border-radius:8px;background:#153457;color:#fff;font-size:12px;font-weight:700}
