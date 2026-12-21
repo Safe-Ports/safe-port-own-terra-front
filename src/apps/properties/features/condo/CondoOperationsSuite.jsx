@@ -39,6 +39,7 @@ function CondoOperationsSuite(){
   const [newChargeOpen,setNewChargeOpen]=useState(false);
   const [configOpen,setConfigOpen]=useState(false);
   const [reviewing,setReviewing]=useState(null);
+  const [payingCharge,setPayingCharge]=useState(null);const [paySaving,setPaySaving]=useState(false);
   const [reportingService,setReportingService]=useState(null);
   const [serviceReportDraft,setServiceReportDraft]=useState({evidenceName:"",reportedAmount:"",paidAt:""});
   const [rentPaymentFor,setRentPaymentFor]=useState(null);
@@ -62,7 +63,9 @@ function CondoOperationsSuite(){
   useEffect(()=>{const requestedCommunity=params.get("community");if(requestedCommunity)setCommunityId(requestedCommunity)},[params]);
   const units=data.units.filter(item=>item.propertyId===community?.propertyId&&item.status!=="archived");
   const charges=data.condoCharges.filter(item=>item.communityId===communityId);const announcements=data.announcements.filter(item=>item.communityId===communityId);const amenities=data.amenities.filter(item=>item.communityId===communityId);const reservations=data.reservations.filter(item=>item.communityId===communityId);const votes=data.votes.filter(item=>item.communityId===communityId);
-  const totals=useMemo(()=>({billed:charges.reduce((sum,item)=>sum+item.amount,0),paid:charges.filter(item=>item.status==="paid").reduce((sum,item)=>sum+item.amount,0),overdue:charges.filter(item=>item.status==="overdue").reduce((sum,item)=>sum+item.amount,0)}),[charges]);
+  // Lo cobrado suma abonos parciales (paidAmount) y lo condonado no cuenta como facturado ni vencido.
+  const paidOf=item=>Number(item.paidAmount??(item.status==="paid"?item.amount:0))||0;
+  const totals=useMemo(()=>{const billable=charges.filter(item=>item.status!=="waived");return {billed:billable.reduce((sum,item)=>sum+item.amount,0),paid:billable.reduce((sum,item)=>sum+paidOf(item),0),overdue:billable.filter(item=>item.status==="overdue").reduce((sum,item)=>sum+item.amount-paidOf(item),0)}},[charges]);
   // El badge del menú cuenta los vencidos de TODA la organización, pero esta
   // vista filtra por la comunidad activa: si están en otra, el menú marcaba 5
   // y la pantalla salía vacía. Aquí se dice dónde están y se salta allá.
@@ -88,18 +91,23 @@ function CondoOperationsSuite(){
   // un recibo de servicio ni que registrar una renta.
   const cuotaRows=useMemo(()=>charges.map(charge=>{
     const report=reportForCharge(reports,charge.id);
-    const reported=charge.status!=="paid"&&report?.status==="submitted";
+    const reported=charge.status!=="paid"&&charge.status!=="waived"&&report?.status==="submitted";
     const viewProof=charge.status==="paid"&&report?.status==="approved"&&report.evidence?.url;
+    // "partial" y "waived" llegan del backend: un parcial vencido cuenta como vencido en el filtro.
+    const filterKey=reported?"reported":charge.status==="partial"?(charge.dueDate&&charge.dueDate<today?"overdue":"pending"):charge.status;
+    const canReverse=typeof data.reverseCondoChargePayment==="function";
     return {
       domain:"cuota",domainLabel:"Cuota",icon:HiBanknotes,id:charge.id,concept:charge.concept,
       unitId:charge.unitId,unitLabel:charge.unitId?(units.find(u=>u.id===charge.unitId)?.identifier||"Unidad"):"Cargo general",
-      status:reported?"reported":charge.status,amount:charge.amount,dueDate:charge.dueDate,
+      status:reported?"reported":charge.status,filterKey,amount:charge.amount,paidAmount:paidOf(charge),dueDate:charge.dueDate,
       action:reported?{label:"Revisar comprobante",onClick:()=>setReviewing(report)}
-        :charge.status!=="paid"?{label:"Registrar pago",onClick:()=>data.markCondoChargePaid(charge.id)}
+        :charge.status==="waived"?null
+        :charge.status!=="paid"?{label:"Registrar pago",onClick:()=>setPayingCharge(charge)}
         :viewProof?{label:"Ver comprobante",href:report.evidence.url}
-        :{label:"Cancelar registro",onClick:()=>data.reverseCondoChargePayment(charge.id)},
+        // Con datos reales todavía no hay forma de revertir un pago: sin backend, no se ofrece.
+        :canReverse?{label:"Cancelar registro",onClick:()=>data.reverseCondoChargePayment(charge.id)}:null,
     };
-  }),[charges,reports,units]);
+  }),[charges,reports,units,today,data]);
 
   const serviceList=useMemo(()=>data.utilityServices.filter(item=>item.communityId===communityId),[data.utilityServices,communityId]);
   const servicioRows=useMemo(()=>!PROPERTIES_MVP_SCOPE.utilities?[]:serviceList.map(service=>{
@@ -139,17 +147,17 @@ function CondoOperationsSuite(){
   const reviewCount=allRows.filter(row=>row.status==="reported").length;
   const statusCounts={
     all:domainRows.length,
-    reported:domainRows.filter(row=>row.status==="reported").length,
-    overdue:domainRows.filter(row=>row.status==="overdue").length,
-    pending:domainRows.filter(row=>row.status==="pending").length,
-    paid:domainRows.filter(row=>row.status==="paid").length,
+    reported:domainRows.filter(row=>(row.filterKey||row.status)==="reported").length,
+    overdue:domainRows.filter(row=>(row.filterKey||row.status)==="overdue").length,
+    pending:domainRows.filter(row=>(row.filterKey||row.status)==="pending").length,
+    paid:domainRows.filter(row=>(row.filterKey||row.status)==="paid").length,
   };
   const matchesSearch=row=>{
     if(!chargeSearch.trim())return true;
     const q=chargeSearch.trim().toLowerCase();
     return row.concept.toLowerCase().includes(q)||row.unitLabel.toLowerCase().includes(q);
   };
-  const visibleRows=domainRows.filter(row=>(chargeFilter==="all"||row.status===chargeFilter)&&matchesSearch(row));
+  const visibleRows=domainRows.filter(row=>(chargeFilter==="all"||(row.filterKey||row.status)===chargeFilter)&&matchesSearch(row));
   const hasPreviewRows=servicioRows.length>0||rentaRows.length>0;
   const communityPlans=data.quotaPlans.filter(plan=>plan.communityId===communityId);
 
@@ -166,6 +174,7 @@ function CondoOperationsSuite(){
     setReportingService(null);showToast("Comprobante registrado como reporte; aún requiere verificación","success");
   }catch(error){showToast(error.message,"warning")}};
 
+  const confirmPayment=async()=>{if(!payingCharge)return;setPaySaving(true);try{await data.markCondoChargePaid(payingCharge.id);showToast("Pago registrado","success");setPayingCharge(null)}catch(error){showToast(error.response?.data?.error?.message||error.message||"No pudimos registrar el pago. Intenta de nuevo.","warning")}finally{setPaySaving(false)}};
   const submitRentPayment=event=>{event.preventDefault();try{
     data.addRentalPayment({leaseId:rentPaymentFor.id,period:currentPeriod,amount:rentPaymentDraft.amount,dueDate:`${currentPeriod}-${String(rentPaymentFor.dueDay).padStart(2,"0")}`,paidAt:rentPaymentDraft.paidAt,method:rentPaymentDraft.method,status:"paid"});
     setRentPaymentFor(null);showToast("Pago de renta registrado","success");
@@ -206,13 +215,13 @@ function CondoOperationsSuite(){
                   return <tr key={`${row.domain}-${row.id}`} className={row.status==="reported"?"needs-review":""}>
                     <td className="ledger-concept"><RowIcon aria-hidden="true" title={row.domainLabel}/> {row.concept}</td>
                     <td>{row.unitId?<button type="button" className="condo-unit-link" onClick={()=>navigate(`/properties/comunidades?tab=units&community=${communityId}&unit=${row.unitId}`)} title="Ver el contexto de la unidad">{row.unitLabel}</button>:row.unitLabel}</td>
-                    <td><span className={`condo-state ${row.status}`}>{row.status==="paid"?"Pagado":row.status==="overdue"?"Vencido":row.status==="reported"?"Por revisar":"Pendiente"}</span></td>
+                    <td><span className={`condo-state ${row.status}`}>{row.status==="paid"?"Pagado":row.status==="overdue"?"Vencido":row.status==="reported"?"Por revisar":row.status==="partial"?`Abonado ${money(row.paidAmount)}`:row.status==="waived"?"Condonado":"Pendiente"}</span></td>
                     <td className="ledger-amt">{money(row.amount)}</td>
                     <td>{row.dueDate||"sin fecha"}</td>
                     <td className="ledger-act">
                       {row.action?(row.action.href
                         ?<a href={row.action.href} target="_blank" rel="noreferrer">{row.action.label}</a>
-                        :<button type="button" className={row.status==="reported"?"proof":""} onClick={row.action.onClick}>{row.status==="reported"?<HiInboxStack/>:row.status!=="paid"?<HiCheckCircle/>:null} {row.action.label}</button>)
+                        :<button type="button" className={row.status==="reported"?"proof":""} onClick={row.action.onClick}>{row.status==="reported"?<HiInboxStack/>:!["paid","waived"].includes(row.status)?<HiCheckCircle/>:null} {row.action.label}</button>)
                         :<span className="ledger-act-muted">—</span>}
                     </td>
                   </tr>;
@@ -249,6 +258,10 @@ function CondoOperationsSuite(){
     {active==="reports"&&<CommunityReportsPanel community={community} units={units} onOpenModule={select}/>}
     </div>
 
+    {/* Registrar un pago a mano mueve el estado de cuenta del residente y todavía no se puede revertir: se confirma. */}
+    <Modal open={Boolean(payingCharge)} onClose={()=>{if(!paySaving)setPayingCharge(null)}} title="Registrar pago" subtitle={payingCharge?.concept} icon={<HiCheckCircle/>} width="max-w-[440px]" footer={<><button type="button" disabled={paySaving} onClick={()=>setPayingCharge(null)}>Cancelar</button><button type="button" disabled={paySaving} onClick={confirmPayment}>{paySaving?"Registrando…":"Registrar pago"}</button></>}>
+      {payingCharge?<div className="condo-pay-confirm"><p>Se registrará un pago de <strong>{money(payingCharge.amount-paidOf(payingCharge))}</strong> para {units.find(u=>u.id===payingCharge.unitId)?.identifier||"la unidad"}{payingCharge.paidAmount?` (ya abonado: ${money(paidOf(payingCharge))})`:""}.</p><p>El cargo quedará como pagado en el estado de cuenta del residente. Por ahora no se puede deshacer desde aquí.</p></div>:null}
+    </Modal>
     <Modal open={newChargeOpen} onClose={()=>setNewChargeOpen(false)} title="Nuevo cargo" subtitle={community?.name} icon={<HiPlus/>} width="max-w-[520px]" footer={<><button type="button" onClick={()=>setNewChargeOpen(false)}>Cancelar</button><button type="submit" form="new-charge-form">Generar cargo</button></>}>
       <WorkflowForm id="new-charge-form" className="properties-form" onSubmit={submit}>
         <section className="properties-form-section"><div className="properties-form-grid">
