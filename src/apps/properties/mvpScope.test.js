@@ -19,6 +19,12 @@ describe("Properties MVP scope", () => {
     expect(isPathInScope("/properties/modulos/documentos")).toBe(true);
   });
 
+  it("hides utility expenses until they have a backend", () => {
+    expect(isPathInScope("/properties/comunidades/operacion?module=utilities")).toBe(false);
+    expect(isPathInScope("/properties/comunidades/operacion?module=utilities&community=c1")).toBe(false);
+    expect(isPathInScope("/properties/comunidades/operacion?module=utilities-report")).toBe(true);
+  });
+
   it("keeps communities and shared portfolio routes", () => {
     expect(isPathInScope("/properties/comunidades")).toBe(true);
     expect(isPathInScope("/properties/comunidades/operacion?module=charges")).toBe(true);

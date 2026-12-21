@@ -1,10 +1,13 @@
 // Alcance del MVP de Properties: sale enfocado en Comunidades. Rentas (con
-// hospedaje, publicaciones y portal del inquilino), Venta y los módulos que
-// todavía no tienen backend (`later`) quedan ocultos, no borrados: para
-// reactivarlos basta con cambiar estas banderas.
+// hospedaje, publicaciones y portal del inquilino), Venta, Gastos de servicios
+// y los módulos que todavía no tienen backend (`later`) quedan ocultos, no
+// borrados: para reactivarlos basta con cambiar estas banderas.
 export const PROPERTIES_MVP_SCOPE = {
   rentals: false,
   sales: false,
+  // Gastos de servicios (agua, luz, gas) vive sólo en el navegador: sin
+  // backend, un usuario beta lo daría por guardado y otro admin no lo vería.
+  utilities: false,
   later: false,
 };
 
@@ -22,6 +25,9 @@ const AREA_PATHS = {
     "/properties/modulos/publicaciones",
     "/properties/modulos/prospectos",
   ],
+  utilities: [
+    "/properties/comunidades/operacion?module=utilities",
+  ],
   // Vistas previas sin backend, para versiones futuras.
   later: [
     "/properties/modulos/inspecciones",
@@ -33,6 +39,6 @@ const AREA_PATHS = {
 
 export function isPathInScope(path) {
   return Object.entries(AREA_PATHS).every(
-    ([area, paths]) => PROPERTIES_MVP_SCOPE[area] || !paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)),
+    ([area, paths]) => PROPERTIES_MVP_SCOPE[area] || !paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}&`)),
   );
 }
